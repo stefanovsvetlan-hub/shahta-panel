@@ -3,9 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Шахта ESP32">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Управление на Шахта (ESP32-S3)</title>
+
+<!-- Вградена SVG икона и динамичен PWA манифест (за инсталация на цял екран без адресна лента) -->
+<link id="faviconLink" rel="icon" type="image/svg+xml" href="">
+<link id="appleIconLink" rel="apple-touch-icon" href="">
+<link id="manifestLink" rel="manifest" href="">
+
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
   :root {
@@ -17,23 +26,30 @@
   body {
     margin: 0; padding: 14px; background: var(--bg); color: var(--text);
     display: flex; flex-direction: column; gap: 12px; max-width: 500px; margin-inline: auto;
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
   }
   .hidden { display: none !important; }
   .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 16px; }
   .card-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
 
   /* Екран за вход */
-  #loginScreen { margin-top: 8vh; }
+  #loginScreen { margin-top: 4vh; }
   .login-header { text-align: center; margin-bottom: 18px; }
+  .login-icon {
+    width: 64px; height: 64px; margin: 0 auto 10px auto; border-radius: 16px;
+    background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #3b82f6;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(59,130,246,0.3);
+  }
   .login-header h2 { margin: 0 0 6px 0; font-size: 1.35rem; }
   .login-header p { margin: 0; font-size: 0.85rem; color: var(--muted); }
   .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
   .form-group label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
-  .form-group input {
+  .form-group input, .form-group select {
     background: #0f172a; border: 1px solid var(--card-border); color: var(--text);
-    padding: 12px; border-radius: 10px; font-size: 1rem; outline: none;
+    padding: 12px; border-radius: 10px; font-size: 1rem; outline: none; width: 100%;
   }
-  .form-group input:focus { border-color: var(--blue); }
+  .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
   .login-err { color: #fca5a5; background: rgba(239,68,68,0.18); border: 1px solid var(--red); padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; text-align: center; }
 
   /* Основно табло */
@@ -94,14 +110,28 @@
 <!-- ЕКРАН ЗА ВХОД (LOGIN) -->
 <div id="loginScreen" class="card">
   <div class="login-header">
-    <h2>🔒 Вход в Шахта ESP32</h2>
-    <p>Въведете данните за вашия HiveMQ Cloud брокер</p>
+    <div class="login-icon">
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+        <path d="M32 8C32 8 14 28 14 40C14 49.9411 22.0589 58 32 58C41.9411 58 50 49.9411 50 40C50 28 32 8 32 8Z" fill="#3b82f6"/>
+        <path d="M22 41C25 38 29 44 32 41C35 38 39 44 42 41" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h2>Вход в Шахта ESP32</h2>
+    <p>Изберете брокер и въведете данните за достъп</p>
   </div>
   <div id="loginError" class="login-err hidden"></div>
   <form onsubmit="handleLogin(event)">
     <div class="form-group">
-      <label>HiveMQ Cluster URL (без wss://)</label>
-      <input type="text" id="inHost" placeholder="xxxxxxxx.s1.eu.hivemq.cloud" required>
+      <label>MQTT Брокер и WebSocket Порт</label>
+      <select id="inPort" onchange="onBrokerSelectChange()">
+        <option value="8084" selected>EMQX Cloud / EMQX (Порт 8084 - WSS)</option>
+        <option value="8884">HiveMQ Cloud (Порт 8884 - WSS)</option>
+        <option value="8083">Локален EMQX без SSL (Порт 8083 - WS)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Broker Host URL (без wss:// и без порт)</label>
+      <input type="text" id="inHost" placeholder="xxxxxxxx.ala.eu-central-1.emqxsl.com" required>
     </div>
     <div class="form-group">
       <label>Потребителско име (Username)</label>
@@ -218,9 +248,73 @@
 </div>
 
 <script>
+  // ==========================================
+  // ГЕНЕРИРАНЕ НА ВГРАДЕНА ИКОНА И PWA МАНИФЕСТ
+  // ==========================================
+  (function setupPWA() {
+    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#0f172a"/>
+      <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#3b82f6" stroke-width="16"/>
+      <path d="M256 84C256 84 128 232 128 322C128 392.692 185.308 450 256 450C326.692 450 384 392.692 384 322C384 232 256 84 256 84Z" fill="#3b82f6"/>
+      <path d="M180 332C204 308 232 356 256 332C280 308 308 356 332 332" stroke="#f8fafc" stroke-width="24" stroke-linecap="round" fill="none"/>
+    </svg>`;
+    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+    document.getElementById('faviconLink').href = svgDataUrl;
+
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 512, 512);
+      const pngDataUrl = canvas.toDataURL('image/png');
+      document.getElementById('appleIconLink').href = pngDataUrl;
+
+      const manifest = {
+        name: "Управление на Шахта ESP32-S3",
+        short_name: "Шахта ESP32",
+        description: "Отдалечен контрол и мониторинг на дренажна помпа",
+        start_url: window.location.href.split('#')[0].split('?')[0],
+        display: "standalone",
+        orientation: "portrait",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+          { src: pngDataUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" },
+          { src: svgDataUrl, sizes: "any", type: "image/svg+xml" }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      document.getElementById('manifestLink').href = URL.createObjectURL(blob);
+    };
+    img.src = svgDataUrl;
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      const swCode = `
+        self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+        self.addEventListener('fetch', e => {});
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
+  })();
+
+  // ==========================================
+  // MQTT, СИРЕНА И ЛОГИКА НА ТАБЛОТО
+  // ==========================================
   let client = null;
   let isDragging = false;
   let audioCtx = null, soundEnabled = true, sirenInterval = null, alarmActive = false, alarmSilenced = false, lastAlarmSignature = "";
+
+  function onBrokerSelectChange() {
+    const port = document.getElementById('inPort').value;
+    const hostInput = document.getElementById('inHost');
+    if (port === '8084') hostInput.placeholder = 'xxxxxxxx.ala.eu-central-1.emqxsl.com';
+    else if (port === '8884') hostInput.placeholder = 'xxxxxxxx.s1.eu.hivemq.cloud';
+    else hostInput.placeholder = '192.168.1.100';
+  }
 
   function initAudioContext() {
     if (!audioCtx) {
@@ -294,21 +388,24 @@
   function handleLogin(e) {
     e.preventDefault();
     initAudioContext();
+    const port = document.getElementById('inPort').value;
     const host = document.getElementById('inHost').value.trim().replace(/^wss?:\/\//, '').replace(/\/mqtt$/, '');
     const user = document.getElementById('inUser').value.trim();
     const pass = document.getElementById('inPass').value;
     const rem  = document.getElementById('chkRemember').checked;
 
     if (rem) {
+      localStorage.setItem('mq_port', port);
       localStorage.setItem('mq_host', host);
       localStorage.setItem('mq_user', user);
       localStorage.setItem('mq_pass', pass);
     } else {
+      localStorage.removeItem('mq_port');
       localStorage.removeItem('mq_host');
       localStorage.removeItem('mq_user');
       localStorage.removeItem('mq_pass');
     }
-    connectMQTT(host, user, pass, true);
+    connectMQTT(host, port, user, pass, true);
   }
 
   function logout() {
@@ -320,14 +417,15 @@
     document.getElementById('loginScreen').classList.remove('hidden');
   }
 
-  function connectMQTT(host, username, password, isManualLogin) {
+  function connectMQTT(host, port, username, password, isManualLogin) {
     if (client) { try { client.end(true); } catch(e) {} }
     document.getElementById('loginError').classList.add('hidden');
     const btn = document.getElementById('btnLoginSubmit');
     btn.innerText = 'Свързване...';
     btn.disabled = true;
 
-    const url = `wss://${host}:8884/mqtt`;
+    const proto = (port === '8083') ? 'ws' : 'wss';
+    const url = `${proto}://${host}:${port}/mqtt`;
     const clientId = 'gh_shahta_' + Math.random().toString(16).substr(2, 6);
 
     client = mqtt.connect(url, {
@@ -352,7 +450,7 @@
       btn.disabled = false;
       if (isManualLogin) {
         try { client.end(true); } catch(e) {}
-        showError('Неуспешен вход! Проверете адреса на клъстера, потребителя и паролата.');
+        showError('Неуспешен вход! Проверете избрания порт (8084 за EMQX / 8884 за HiveMQ), адреса, потребителя и паролата.');
       }
       const badge = document.getElementById('connBadge');
       badge.className = 'badge offline'; badge.innerText = 'Грешка';
@@ -429,7 +527,7 @@
   }
 
   function sendCmd(cmd) {
-    if (!client || !client.connected) return alert('Няма връзка с HiveMQ!');
+    if (!client || !client.connected) return alert('Няма връзка с MQTT брокера!');
     client.publish('shahta/command', cmd, { qos: 1, retain: false });
   }
   function sendParam(topic, val) {
@@ -438,13 +536,16 @@
   }
 
   window.onload = () => {
-    const h = localStorage.getItem('mq_host') || '';
-    const u = localStorage.getItem('mq_user') || '';
-    const p = localStorage.getItem('mq_pass') || '';
+    const pt = localStorage.getItem('mq_port') || '8084';
+    const h  = localStorage.getItem('mq_host') || '';
+    const u  = localStorage.getItem('mq_user') || '';
+    const p  = localStorage.getItem('mq_pass') || '';
+    document.getElementById('inPort').value = pt;
+    onBrokerSelectChange();
     document.getElementById('inHost').value = h;
     document.getElementById('inUser').value = u;
     document.getElementById('inPass').value = p;
-    if (h && u && p) connectMQTT(h, u, p, false);
+    if (h && u && p) connectMQTT(h, pt, u, p, false);
   };
 </script>
 </body>
