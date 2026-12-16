@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Управление на Шахта (ESP32-S3)</title>
 
-<!-- Вградена SVG икона и динамичен PWA манифест (за инсталация на цял екран без адресна лента) -->
+<!-- Вградена SVG икона и динамичен PWA манифест -->
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="">
 <link id="appleIconLink" rel="apple-touch-icon" href="">
 <link id="manifestLink" rel="manifest" href="">
@@ -34,23 +34,38 @@
   .card-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
 
   /* Екран за вход */
-  #loginScreen { margin-top: 4vh; }
-  .login-header { text-align: center; margin-bottom: 18px; }
+  #loginScreen { margin-top: 2vh; }
+  .login-header { text-align: center; margin-bottom: 16px; }
   .login-icon {
-    width: 64px; height: 64px; margin: 0 auto 10px auto; border-radius: 16px;
+    width: 60px; height: 60px; margin: 0 auto 10px auto; border-radius: 16px;
     background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #3b82f6;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(59,130,246,0.3);
   }
-  .login-header h2 { margin: 0 0 6px 0; font-size: 1.35rem; }
+  .login-header h2 { margin: 0 0 4px 0; font-size: 1.3rem; }
   .login-header p { margin: 0; font-size: 0.85rem; color: var(--muted); }
-  .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
   .form-group label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
   .form-group input, .form-group select {
     background: #0f172a; border: 1px solid var(--card-border); color: var(--text);
-    padding: 12px; border-radius: 10px; font-size: 1rem; outline: none; width: 100%;
+    padding: 11px; border-radius: 10px; font-size: 0.98rem; outline: none; width: 100%;
   }
   .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
-  .login-err { color: #fca5a5; background: rgba(239,68,68,0.18); border: 1px solid var(--red); padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; text-align: center; }
+  .login-err {
+    color: #fca5a5; background: rgba(239,68,68,0.18); border: 1px solid var(--red);
+    padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; text-align: left;
+    line-height: 1.4;
+  }
+
+  /* Диагностичен лог */
+  .diag-box {
+    margin-top: 14px; background: #090d16; border: 1px solid #334155;
+    border-radius: 10px; padding: 10px; font-family: monospace; font-size: 0.76rem;
+    color: #cbd5e1; max-height: 180px; overflow-y: auto; line-height: 1.45;
+  }
+  .diag-title { font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; font-weight: 700; display: flex; justify-content: space-between; }
+  .log-ok { color: #4ade80; }
+  .log-err { color: #f87171; }
+  .log-warn { color: #fbbf24; }
 
   /* Основно табло */
   header {
@@ -95,7 +110,7 @@
   .btn-auto { background: var(--green); }
   .btn-reset { background: var(--red); grid-column: span 2; }
   .btn-pots { background: var(--blue); grid-column: span 2; padding: 10px; font-size: 0.85rem; }
-  .btn-login { background: var(--blue); margin-top: 6px; font-size: 1rem; }
+  .btn-login { background: var(--blue); margin-top: 4px; font-size: 1rem; }
 
   .slider-row { margin-bottom: 14px; }
   .slider-row:last-child { margin-bottom: 0; }
@@ -107,11 +122,11 @@
 </head>
 <body>
 
-<!-- ЕКРАН ЗА ВХОД (LOGIN) -->
+<!-- ЕКРАН ЗА ВХОД (LOGIN) С ДИАГНОСТИКА -->
 <div id="loginScreen" class="card">
   <div class="login-header">
     <div class="login-icon">
-      <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+      <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
         <path d="M32 8C32 8 14 28 14 40C14 49.9411 22.0589 58 32 58C41.9411 58 50 49.9411 50 40C50 28 32 8 32 8Z" fill="#3b82f6"/>
         <path d="M22 41C25 38 29 44 32 41C35 38 39 44 42 41" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
       </svg>
@@ -131,7 +146,7 @@
     </div>
     <div class="form-group">
       <label>Broker Host URL (без wss:// и без порт)</label>
-      <input type="text" id="inHost" placeholder="xxxxxxxx.ala.eu-central-1.emqxsl.com" required>
+      <input type="text" id="inHost" value="b9c609ca.aka.eu-central-1.emqxsl.com" placeholder="xxxxxxxx.aka.eu-central-1.emqxsl.com" required>
     </div>
     <div class="form-group">
       <label>Потребителско име (Username)</label>
@@ -141,12 +156,21 @@
       <label>Парола (Password)</label>
       <input type="password" id="inPass" placeholder="••••••••" required>
     </div>
-    <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:0.85rem; color:var(--muted);">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.85rem; color:var(--muted);">
       <input type="checkbox" id="chkRemember" checked style="width:16px; height:16px;">
       <label for="chkRemember">Запомни данните на това устройство</label>
     </div>
     <button type="submit" id="btnLoginSubmit" class="btn-action btn-login">Влез в системата</button>
   </form>
+
+  <!-- ЖИВ ДИАГНОСТИЧЕН ЛОГ -->
+  <div class="diag-box">
+    <div class="diag-title">
+      <span>🛠️ Диагностичен дневник</span>
+      <span style="cursor:pointer; text-decoration:underline;" onclick="clearDiag()">Изчисти</span>
+    </div>
+    <div id="diagLog">Готовност за свързване...</div>
+  </div>
 </div>
 
 <!-- ОСНОВНО ТАБЛО -->
@@ -249,7 +273,22 @@
 
 <script>
   // ==========================================
-  // ГЕНЕРИРАНЕ НА ВГРАДЕНА ИКОНА И PWA МАНИФЕСТ
+  // ДИАГНОСТИЧЕН ЛОГЕР
+  // ==========================================
+  function logDiag(msg, type = '') {
+    const box = document.getElementById('diagLog');
+    if (!box) return;
+    const now = new Date().toLocaleTimeString('bg-BG', { hour12: false });
+    const cls = type === 'ok' ? 'log-ok' : (type === 'err' ? 'log-err' : (type === 'warn' ? 'log-warn' : ''));
+    box.innerHTML += `<div class="${cls}">[${now}] ${msg}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }
+  function clearDiag() {
+    document.getElementById('diagLog').innerHTML = '';
+  }
+
+  // ==========================================
+  // PWA ИКОНА И МАНИФЕСТ
   // ==========================================
   (function setupPWA() {
     const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
@@ -264,17 +303,14 @@
     const img = new Image();
     img.onload = function() {
       const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, 512, 512);
+      canvas.width = 512; canvas.height = 512;
+      canvas.getContext('2d').drawImage(img, 0, 0, 512, 512);
       const pngDataUrl = canvas.toDataURL('image/png');
       document.getElementById('appleIconLink').href = pngDataUrl;
 
       const manifest = {
         name: "Управление на Шахта ESP32-S3",
         short_name: "Шахта ESP32",
-        description: "Отдалечен контрол и мониторинг на дренажна помпа",
         start_url: window.location.href.split('#')[0].split('?')[0],
         display: "standalone",
         orientation: "portrait",
@@ -289,16 +325,6 @@
       document.getElementById('manifestLink').href = URL.createObjectURL(blob);
     };
     img.src = svgDataUrl;
-
-    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      const swCode = `
-        self.addEventListener('install', e => self.skipWaiting());
-        self.addEventListener('activate', e => e.waitUntil(clients.claim()));
-        self.addEventListener('fetch', e => {});
-      `;
-      const swBlob = new Blob([swCode], { type: 'application/javascript' });
-      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-    }
   })();
 
   // ==========================================
@@ -311,7 +337,7 @@
   function onBrokerSelectChange() {
     const port = document.getElementById('inPort').value;
     const hostInput = document.getElementById('inHost');
-    if (port === '8084') hostInput.placeholder = 'xxxxxxxx.ala.eu-central-1.emqxsl.com';
+    if (port === '8084') hostInput.placeholder = 'b9c609ca.aka.eu-central-1.emqxsl.com';
     else if (port === '8884') hostInput.placeholder = 'xxxxxxxx.s1.eu.hivemq.cloud';
     else hostInput.placeholder = '192.168.1.100';
   }
@@ -379,10 +405,33 @@
     el.addEventListener('mouseup', () => isDragging = false);
   });
 
-  function showError(msg) {
+  function showError(htmlMsg) {
     const err = document.getElementById('loginError');
-    err.innerText = msg;
+    err.innerHTML = htmlMsg;
     err.classList.remove('hidden');
+  }
+
+  // Превод на MQTT CONNACK кодовете (MQTT 3.1.1 & MQTT 5.0)
+  function decodeMqttError(err) {
+    const raw = (err && (err.message || err.toString())) || 'Неизвестна грешка';
+    const code = err && (err.code !== undefined ? err.code : err.reasonCode);
+
+    if (code === 4 || code === 134 || raw.includes('Bad username or password')) {
+      return `<strong>Грешно потребителско име или парола (Код ${code || 4})</strong><br>Проверете данните в EMQX Cloud -> Access Control -> Authentication.`;
+    }
+    if (code === 5 || code === 135 || raw.includes('Not authorized')) {
+      return `<strong>Отказан достъп / Not Authorized (Код ${code || 5})</strong><br>Потребителят няма права в EMQX Cloud -> Access Control -> Authorization (ACL).`;
+    }
+    if (code === 2 || code === 133 || raw.includes('Identifier rejected')) {
+      return `<strong>Отхвърлен Client ID (Код ${code || 2})</strong><br>Брокерът не приема идентификатора на клиента.`;
+    }
+    if (code === 3 || code === 136 || raw.includes('Server unavailable')) {
+      return `<strong>Сървърът е временно недостъпен (Код ${code || 3})</strong><br>Проверете дали клъстерът в EMQX Cloud е стартиран (Running).`;
+    }
+    if (raw.includes('WebSocket') || raw.includes('ECONNREFUSED') || raw.includes('timeout') || raw.includes('Network')) {
+      return `<strong>Мрежова / WebSocket грешка</strong><br>Няма отговор от сървъра на избрания порт. Проверете адреса и дали портът е 8084.<br><small>Детайл: ${raw}</small>`;
+    }
+    return `<strong>Техническа грешка:</strong> ${raw} ${code !== undefined ? '(Код: ' + code + ')' : ''}`;
   }
 
   function handleLogin(e) {
@@ -415,9 +464,17 @@
     document.getElementById('inPass').value = '';
     document.getElementById('dashboardScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
+    logDiag('Излязохте от системата.', 'warn');
   }
 
   function connectMQTT(host, port, username, password, isManualLogin) {
+    if (typeof mqtt === 'undefined') {
+      const m = 'Библиотеката mqtt.min.js не успя да се зареди! Проверете интернет връзката на телефона.';
+      logDiag(m, 'err');
+      showError(m);
+      return;
+    }
+
     if (client) { try { client.end(true); } catch(e) {} }
     document.getElementById('loginError').classList.add('hidden');
     const btn = document.getElementById('btnLoginSubmit');
@@ -426,14 +483,39 @@
 
     const proto = (port === '8083') ? 'ws' : 'wss';
     const url = `${proto}://${host}:${port}/mqtt`;
-    const clientId = 'gh_shahta_' + Math.random().toString(16).substr(2, 6);
+    const clientId = 'web_shahta_' + Math.random().toString(16).substr(2, 6);
+
+    logDiag(`Опит за връзка към: ${url}`);
+    logDiag(`ClientID: ${clientId} | Потребител: "${username}"`);
+
+    let connectedOnce = false;
+    const connectTimer = setTimeout(() => {
+      if (!connectedOnce) {
+        logDiag('Таймаут (10 сек.) — сървърът не отговори на WebSocket заявката.', 'err');
+        if (isManualLogin) {
+          try { client.end(true); } catch(e) {}
+          btn.innerText = 'Влез в системата';
+          btn.disabled = false;
+          showError(`<strong>Времето за изчакване изтече (Timeout 10s)</strong><br>Браузърът не успя да отвори WebSocket тунел към <code>${url}</code>.<br>• Проверете дали адресът е точен.<br>• Проверете дали имате интернет.`);
+        }
+      }
+    }, 10000);
 
     client = mqtt.connect(url, {
-      clientId: clientId, username: username, password: password,
-      clean: true, reconnectPeriod: 4000, connectTimeout: 8000
+      clientId: clientId,
+      username: username,
+      password: password,
+      protocolVersion: 4, // MQTT 3.1.1 (най-съвместим с EMQX Cloud)
+      clean: true,
+      reconnectPeriod: isManualLogin ? 0 : 4000,
+      connectTimeout: 9000
     });
 
-    client.on('connect', () => {
+    client.on('connect', (connack) => {
+      connectedOnce = true;
+      clearTimeout(connectTimer);
+      logDiag(`УСПЕШНО СВЪРЗВАНЕ с EMQX! (sessionPresent: ${connack.sessionPresent})`, 'ok');
+
       btn.innerText = 'Влез в системата';
       btn.disabled = false;
       document.getElementById('loginScreen').classList.add('hidden');
@@ -441,22 +523,44 @@
 
       const badge = document.getElementById('connBadge');
       badge.className = 'badge online'; badge.innerText = 'Свързан';
-      client.subscribe('shahta/status');
-      client.subscribe('shahta/online');
+
+      client.subscribe(['shahta/status', 'shahta/online'], { qos: 0 }, (err, granted) => {
+        if (err) {
+          logDiag(`Грешка при абониране (Subscribe): ${err.message}`, 'err');
+          alert('Внимание: Свързани сте с брокера, но EMQX отказа достъп до темите shahta/# (проверете Authorization / ACL)!');
+        } else {
+          logDiag(`Абониран за теми: ${JSON.stringify(granted)}`, 'ok');
+        }
+      });
     });
 
     client.on('error', (err) => {
+      clearTimeout(connectTimer);
+      const friendly = decodeMqttError(err);
+      logDiag(`ГРЕШКА: ${err.message || err} (code=${err.code})`, 'err');
+
       btn.innerText = 'Влез в системата';
       btn.disabled = false;
-      if (isManualLogin) {
+      if (isManualLogin && !connectedOnce) {
         try { client.end(true); } catch(e) {}
-        showError('Неуспешен вход! Проверете избрания порт (8084 за EMQX / 8884 за HiveMQ), адреса, потребителя и паролата.');
+        showError(friendly);
       }
       const badge = document.getElementById('connBadge');
       badge.className = 'badge offline'; badge.innerText = 'Грешка';
     });
 
+    client.on('offline', () => {
+      logDiag('Клиентът премина в режим Offline.', 'warn');
+    });
+
     client.on('close', () => {
+      clearTimeout(connectTimer);
+      logDiag('Връзката с брокера беше затворена (Close).', 'warn');
+      btn.innerText = 'Влез в системата';
+      btn.disabled = false;
+      if (isManualLogin && !connectedOnce && document.getElementById('loginError').classList.contains('hidden')) {
+        showError('<strong>Връзката беше прекъсната от сървъра!</strong><br>Най-честа причина в EMQX Cloud: грешен потребител/парола или забранен достъп в <em>Access Control -> Authorization</em>.');
+      }
       const badge = document.getElementById('connBadge');
       badge.className = 'badge offline'; badge.innerText = 'Прекъснат';
     });
@@ -537,7 +641,7 @@
 
   window.onload = () => {
     const pt = localStorage.getItem('mq_port') || '8084';
-    const h  = localStorage.getItem('mq_host') || '';
+    const h  = localStorage.getItem('mq_host') || 'b9c609ca.aka.eu-central-1.emqxsl.com';
     const u  = localStorage.getItem('mq_user') || '';
     const p  = localStorage.getItem('mq_pass') || '';
     document.getElementById('inPort').value = pt;
@@ -545,6 +649,7 @@
     document.getElementById('inHost').value = h;
     document.getElementById('inUser').value = u;
     document.getElementById('inPass').value = p;
+    logDiag(`Заредени настройки: порт=${pt}, host="${h}"`);
     if (h && u && p) connectMQTT(h, pt, u, p, false);
   };
 </script>
